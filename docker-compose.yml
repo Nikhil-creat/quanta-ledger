@@ -1,6 +1,23 @@
 services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      retries: 10
   api:
     build: .
+    restart: unless-stopped
     ports: ["8000:8000"]
     environment:
-      LEDGER_KEY: ${LEDGER_KEY:?set LEDGER_KEY}
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db/postgres
+      LEDGER_KEY: ${LEDGER_KEY:?}
+      ADMIN_KEY: ${ADMIN_KEY:?}
+    depends_on:
+      db: {condition: service_healthy}
+volumes:
+  pgdata:

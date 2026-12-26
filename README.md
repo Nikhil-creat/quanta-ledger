@@ -1,15 +1,20 @@
 # quanta ledger
-Double-entry payment ledger with idempotent transfers, SHA-256 hash chain, approval holds, reversals, reconciliation, policy retrieval and receipt error level analysis.
+Double-entry payment ledger on PostgreSQL.
+
+- Ordered row locks prevent double spending and deadlocks
+- Database triggers keep history append-only and every entry balanced
+- Idempotent transfers, SHA-256 hash chain, approval holds, reversals
+- Transactional outbox with HMAC-signed webhooks
+- User and admin API keys, health and Prometheus-format metrics
+- Receipt error level analysis (screening only)
 
 ```mermaid
 flowchart LR
-  C[Client] --> A[FastAPI] --> L{Over limit?}
-  L -- yes --> H[Hold] --> P
-  L -- no --> P[(Ledger + outbox)]
+  C[Client] --> A[FastAPI] --> P[(PostgreSQL ledger + outbox)] --> R[Relay] --> W[Webhook]
 ```
 
-Run: `LEDGER_KEY=secret docker compose up --build`, then open `/docs`.
+Run: put `DB_PASSWORD`, `LEDGER_KEY`, `ADMIN_KEY` in `.env` (use hex values), then `docker compose up -d --build`.
 
-Trade-offs: SQLite serialises writers, which is simple and safe but limits throughput. The hash chain has no external anchor, so someone who can rewrite every row can rebuild it.
+Trade-offs: a single chain head serialises appends, which keeps history linear but caps throughput. The chain has no external anchor.
 
-Not built yet: PostgreSQL, Kafka relay, CNN model, vector database, LLM agents. The web demo is a browser simulation.
+The GitHub Pages demo is a browser simulation and does not call this API.
