@@ -18,3 +18,5 @@ Run: put `DB_PASSWORD`, `LEDGER_KEY`, `ADMIN_KEY` in `.env` (use hex values), th
 Trade-offs: a single chain head serialises appends, which keeps history linear but caps throughput. The chain has no external anchor.
 
 The GitHub Pages demo is a browser simulation and does not call this API.
+
+AI: Groq, Gemini and Claude fallback (read-only) and hold triage.

@@ -1,113 +1,76 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>quanta ledger</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>quanta ledger: an auditable payment ledger</title>
+<meta name="description" content="Double-entry payment ledger with FastAPI and PostgreSQL, hash-chained history and AI-assisted review.">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--ink:#0d0d0c;--mute:#0d0d0c8f;--cream:#fbf6ef}
-*{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
-body{font-family:'Inter Tight',system-ui,sans-serif;background:var(--cream);color:var(--ink);line-height:1.5}
-header,section,footer{padding:0 max(20px,7vw)}
-header{position:sticky;top:0;z-index:5;height:72px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #0d0d0c1f;background:#fbf6efd9;backdrop-filter:blur(14px)}
-a{color:inherit;text-decoration:none}
-nav{display:flex;gap:28px}
-.logo{font-weight:600;font-size:23px}
-.btn{font:500 16px inherit;font-family:inherit;border:1.4px solid var(--ink);border-radius:7px;padding:12px 20px;background:none;color:var(--ink);cursor:pointer;display:inline-block}
-.btn:hover,.btn.on{background:var(--ink);color:#fff}
-#hero{min-height:75svh;display:flex;flex-direction:column;justify-content:center;gap:32px;padding-block:50px;transition:background-color .77s;background:#f4ebc6 radial-gradient(circle at 86% 76%,#fff8,transparent 50%);position:relative;isolation:isolate}
-#hero:after{content:"";position:absolute;inset:0;z-index:-1;opacity:.18;mix-blend-mode:multiply;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E")}
-h1{font-size:clamp(50px,11vw,168px);font-weight:500;line-height:.9;letter-spacing:-.032em}
-#slot{display:flex;align-items:center;gap:.12em;transition:opacity .4s,transform .4s,filter .4s}
-#slot.out{opacity:0;transform:translateY(-.16em);filter:blur(8px)}
-.ico{width:.9em;height:.9em;position:relative;isolation:isolate;flex:none;animation:bob 4s ease-in-out infinite}
-.ico img,.ico i{position:absolute;inset:0;width:100%;height:100%}
-.ico img{filter:grayscale(1) brightness(1.1) contrast(1.08)}
-.ico i{mix-blend-mode:color;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
-@keyframes bob{50%{transform:translateY(-.03em) rotate(3deg)}}
-.row{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
-.row p{max-width:44ch;font-size:18px}
-section{padding-block:80px;border-bottom:1px solid #0d0d0c1f}
-h2{font-size:clamp(32px,5vw,62px);font-weight:500;letter-spacing:-.025em;line-height:1;margin-bottom:28px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:32px}
-h3{font-size:22px;font-weight:600;margin-bottom:6px}
-.grid p,li{color:var(--mute)}
-input,select{font:inherit;padding:12px;border:1px solid #0d0d0c55;border-radius:7px;background:#fff;color:var(--ink);min-width:0}
-#log{margin-top:24px;overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:520px}
-td,th{text-align:left;padding:10px 8px;border-bottom:1px solid #0d0d0c1f;font-weight:400}
-th{color:var(--mute)}
-#msg{margin-top:14px;min-height:24px;font-weight:600}
-li{margin:0 0 8px 20px}
-footer{padding-block:48px;background:var(--ink);color:var(--cream);display:flex;flex-wrap:wrap;gap:24px;justify-content:space-between}
-@media(max-width:760px){nav{display:none}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
-<header><a class="logo" href="#hero">● quanta</a><nav><a href="#demo">Live demo</a><a href="#system">System</a></nav><a class="btn" href="#demo">Open demo</a></header>
-<main>
-<section id="hero">
-  <h1><div id="slot"><span class="ico"><img id="img" alt=""><i id="tint"></i></span><span id="word"></span></div>with proof</h1>
-  <div class="row"><a class="btn" href="#demo">Try the ledger</a><a class="btn" id="gh" href="https://github.com/Nikhil-creat">View GitHub</a><p>A double-entry payment ledger where every transfer balances and every record is hash-chained.</p></div>
-</section>
-<section id="demo">
-  <h2>Move money. Then try to cheat.</h2>
-  <div class="row">
-    <select id="from" aria-label="From"><option>alice</option><option>bob</option><option>carol</option></select>
-    <select id="to" aria-label="To"><option>bob</option><option>carol</option><option>alice</option></select>
-    <input id="amt" type="number" min="0.01" step="0.01" value="250" aria-label="Amount in rupees">
-    <button class="btn" id="send">Send</button>
-    <button class="btn" id="verify">Verify chain</button>
-    <button class="btn" id="tamper">Tamper with a row</button>
-  </div>
-  <p id="msg" role="status"></p><p id="bal"></p>
-  <div id="log"><table><thead><tr><th>#</th><th>Debit → credit</th><th>Amount</th><th>Status</th><th>Hash</th></tr></thead><tbody id="rows"></tbody></table></div>
-  <p style="color:var(--mute);margin-top:12px">Runs in your browser with play money. Amounts above ₹5,000 are held for human approval.</p>
-</section>
-<section id="system">
-  <h2>How it holds up</h2>
-  <div class="grid">
-    <div><h3>Double entry</h3><p>Balances are summed from debit and credit lines, stored as whole paise.</p></div>
-    <div><h3>Idempotent transfers</h3><p>A repeated request returns the first result instead of paying twice.</p></div>
-    <div><h3>Tamper evidence</h3><p>Each entry hashes the one before it, so edited history fails verification.</p></div>
-    <div><h3>Human approval</h3><p>Large transfers wait in review until an admin releases them.</p></div>
-  </div>
-  <h3 style="margin-top:48px">Roadmap, not yet built</h3>
-  <ul><li>PostgreSQL row locks, Kafka outbox relay and signed webhooks</li><li>CNN receipt tamper detection with error level analysis</li><li>Policy retrieval with Qdrant and LangGraph triage agents</li></ul>
-</section>
+:root{--ink:#0d0d0c;--mute:#0d0d0c99;--bg:#fbf6ef;--line:#0d0d0c22}
+*{box-sizing:border-box;margin:0;padding:0}html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{font:17px/1.55 'Inter Tight',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+a{color:inherit;text-decoration:none}.wrap{width:min(1120px,100% - 40px);margin:auto}
+header{position:sticky;top:0;z-index:2;background:#fbf6efee;border-bottom:1px solid var(--line)}
+header .wrap{display:flex;justify-content:space-between;align-items:center;min-height:68px;flex-wrap:wrap}
+.logo{font-weight:600;font-size:23px}nav{display:flex;gap:28px}
+#menu{display:none;background:none;border:1px solid var(--ink);border-radius:7px;padding:8px 14px;font:inherit;color:var(--ink)}
+.btn{display:inline-block;border:1.4px solid var(--ink);border-radius:7px;padding:13px 22px;font-weight:500}
+.btn.fill,.btn:hover{background:var(--ink);color:#fff}
+.hero{padding:90px 0;background:linear-gradient(125deg,#f2ecdf,#f4ebc6 35%,#f9cba9 70%,#ecd6e2)}
+h1{font-size:clamp(48px,10vw,132px);line-height:.92;letter-spacing:-.035em;font-weight:500}
+.hero p{max-width:52ch;margin:26px 0;font-size:20px}.row{display:flex;gap:14px;flex-wrap:wrap}
+section{padding:80px 0;border-bottom:1px solid var(--line)}
+h2{font-size:clamp(30px,5vw,56px);line-height:1.05;letter-spacing:-.025em;font-weight:500;margin-bottom:34px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:36px 48px}
+h3{font-size:21px;margin-bottom:6px}.grid p,td{color:var(--mute)}
+ol{list-style:none;counter-reset:s}ol li{counter-increment:s;padding:18px 0;border-top:1px solid var(--line);display:flex;gap:20px}ol li:before{content:counter(s);font-weight:600;min-width:20px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:460px}td{padding:12px 10px 12px 0;border-bottom:1px solid var(--line)}td:first-child{color:var(--ink);font-family:ui-monospace,monospace;font-size:15px}
+pre{background:var(--ink);color:var(--bg);padding:22px;border-radius:10px;overflow-x:auto;font-size:14px;margin-top:30px}
+details{border-top:1px solid var(--line);padding:18px 0}summary{font-weight:600;cursor:pointer}details p{color:var(--mute);margin-top:8px}
+footer{background:var(--ink);color:var(--bg);padding:52px 0}footer .wrap{display:flex;justify-content:space-between;gap:28px;flex-wrap:wrap}
+[hidden]{display:none!important}
+@media(max-width:720px){#menu{display:block}nav{display:none;width:100%;flex-direction:column;gap:14px;padding:8px 0 18px}nav.open{display:flex}.hero{padding:60px 0}section{padding:56px 0}}
+</style></head><body>
+<header><div class="wrap"><a class="logo" href="#top">● quanta</a><button id="menu" aria-expanded="false">Menu</button>
+<nav><a href="#features">Features</a><a href="#flow">How it works</a><a href="#api">API</a><a href="#faq">Questions</a></nav></div></header>
+<main id="top">
+<div class="hero"><div class="wrap"><h1>Every paisa,<br>accounted for.</h1>
+<p>A double-entry payment ledger on PostgreSQL with tamper-evident history and AI-assisted review. Currently a sandbox that uses play money.</p>
+<div class="row"><a class="btn fill" id="console" hidden>Open console</a><a class="btn" href="https://github.com/Nikhil-creat/quanta-ledger">View source</a></div></div></div>
+<section id="features"><div class="wrap"><h2>Built to be checked</h2><div class="grid">
+<div><h3>No double spending</h3><p>Accounts are locked in a fixed order, so parallel transfers can't overdraw or deadlock.</p></div>
+<div><h3>Append-only history</h3><p>Database triggers reject edits and deletes, and require each entry to balance.</p></div>
+<div><h3>Safe retries</h3><p>An idempotency key makes a repeated request return the original result.</p></div>
+<div><h3>Tamper evidence</h3><p>Each entry carries a SHA-256 hash linked to the one before it.</p></div>
+<div><h3>Human approval</h3><p>Transfers above ₹5,000 wait until an admin approves them.</p></div>
+<div><h3>AI that only reads</h3><p>Groq, Gemini or Claude can explain activity and risk signals. It has no way to move money.</p></div>
+</div></div></section>
+<section id="flow"><div class="wrap"><h2>What happens to a transfer</h2><ol>
+<li>The request is authenticated and its idempotency key is recorded.</li>
+<li>Both accounts are locked and the sender's funds are checked.</li>
+<li>A large amount is held for review. Anything else is posted as a debit and a credit.</li>
+<li>The entry is added to the hash chain, with an outbox event in the same database transaction.</li>
+<li>If a webhook is configured, a relay delivers the event with an HMAC signature.</li></ol></div></section>
+<section id="api"><div class="wrap"><h2>API</h2><div class="scroll"><table>
+<tr><td>POST /v1/transfers</td><td>Move money between accounts</td></tr>
+<tr><td>POST /v1/holds/{id}/approve</td><td>Release a held transfer</td></tr>
+<tr><td>POST /v1/entries/{id}/reverse</td><td>Post an offsetting entry</td></tr>
+<tr><td>GET /v1/reconcile</td><td>Check balances and the hash chain</td></tr>
+<tr><td>GET /v1/holds/{id}/triage</td><td>Risk signals with an AI explanation</td></tr>
+<tr><td>POST /v1/ai/ask</td><td>Ask about ledger activity</td></tr></table></div>
+<pre>curl -X POST https://YOUR-DOMAIN/v1/transfers \
+  -H "x-api-key: $LEDGER_KEY" \
+  -H "Idempotency-Key: order-1042" \
+  -H "Content-Type: application/json" \
+  -d '{"src":"alice","dst":"bob","amount":25000}'</pre></div></section>
+<section id="faq"><div class="wrap"><h2>Questions</h2>
+<details><summary>Can I use this for real payments?</summary><p>No. It has no user accounts, bank connections or regulatory approval. Use made-up data.</p></details>
+<details><summary>What is the tech stack?</summary><p>Python, FastAPI, PostgreSQL 16, Docker Compose, Caddy for HTTPS and GitHub Actions for tests.</p></details>
+<details><summary>Does the receipt check prove fraud?</summary><p>No. Error level analysis is a screening signal that a person needs to review.</p></details></div></section>
 </main>
-<footer id="contact"><div><p class="logo">● quanta</p><p>Built by Nikhil Chary Sriramoju. No real money moves.</p></div><div class="row"><a href="#hero">Top</a><a href="https://github.com/Nikhil-creat">GitHub</a><a href="https://in.linkedin.com/in/nikhil-chary-sriramoju-95041b38a">LinkedIn</a></div></footer>
+<footer><div class="wrap"><div><p class="logo">● quanta</p><p>Built by Nikhil Chary Sriramoju.</p></div><div class="row"><a href="https://github.com/Nikhil-creat">GitHub</a><a href="https://in.linkedin.com/in/nikhil-chary-sriramoju-95041b38a">LinkedIn</a><a href="#top">Back to top</a></div></div></footer>
 <script>
-const $=id=>document.getElementById(id);
-const base='https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/';
-const words=[['Transfer','e2e91fca-5b3f-4e0e-a437-8a581592e407','#3FB874','#dfe9d4'],['Detect','4d952211-0474-48cc-af48-58f68b3b7525','#F2772F','#f9cba9'],['Audit','83de7c35-dd91-4e56-bfb8-0ffafc83d0e0','#E9C22E','#f4ebc6'],['Reconcile','6b32bb47-4ad6-4938-a637-c997b373c68b','#C564C4','#ecd6e2']];
-let w=0;
-function show(){const[t,f,c,bg]=words[w],u=base+f+'.webp';$('word').textContent=t;$('img').src=u;$('tint').style.cssText=`background:${c};--m:url(${u})`;$('hero').style.backgroundColor=bg;$('gh').classList.toggle('on',w==3);$('slot').classList.remove('out')}
-show();
-if(!matchMedia('(prefers-reduced-motion:reduce)').matches)setInterval(()=>{if(document.hidden)return;$('slot').classList.add('out');setTimeout(()=>{w=(w+1)%4;show()},400)},2200);
-
-let chain=[];
-const open={alice:1000000,bob:500000,carol:250000};
-const rs=p=>'₹'+(p/100).toFixed(2);
-const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('');
-const body=(e,prev)=>[prev,e.id,e.from,e.to,e.amt,e.at].join('|');
-function balances(){const b={...open},held={...open};for(const e of chain){held[e.from]-=e.amt;if(e.status=='Posted'){b[e.from]-=e.amt;b[e.to]+=e.amt;held[e.to]+=e.amt}}return{b,held}}
-function draw(){const{b}=balances();$('bal').textContent=Object.entries(b).map(([k,v])=>k+' '+rs(v)).join(',  ');
-$('rows').innerHTML=chain.map((e,i)=>`<tr><td>${e.id}</td><td>${e.from} → ${e.to}</td><td>${rs(e.amt)}</td><td>${e.status=='Held'?`<button class="btn" data-i="${i}">Approve</button>`:e.status}</td><td>${e.hash.slice(0,12)}</td></tr>`).reverse().join('')}
-let busy=false;
-$('send').onclick=async()=>{if(busy)return;const from=$('from').value,to=$('to').value,amt=Math.round(Number($('amt').value)*100);
-if(from==to)return $('msg').textContent='Choose two different accounts.';
-if(!(amt>0))return $('msg').textContent='Enter an amount above zero.';
-if(amt>balances().held[from])return $('msg').textContent='Not enough available funds.';
-busy=true;const prev=chain.at(-1)?.hash||'GENESIS',e={id:chain.length+1,from,to,amt,at:Date.now(),status:amt>500000?'Held':'Posted'};
-e.hash=await sha(body(e,prev));chain.push(e);busy=false;draw();$('msg').textContent=e.status=='Held'?'Held for approval.':'Transfer posted.'};
-$('rows').onclick=ev=>{const i=ev.target.dataset.i;if(i===undefined)return;chain[i].status='Posted';draw();$('msg').textContent='Transfer approved.'};
-$('verify').onclick=async()=>{let prev='GENESIS';for(const e of chain){if(await sha(body(e,prev))!=e.hash)return $('msg').textContent=`Chain broken at entry ${e.id}.`;prev=e.hash}$('msg').textContent=chain.length?'Chain intact.':'Send a transfer first.'};
-$('tamper').onclick=()=>{if(!chain.length)return $('msg').textContent='Send a transfer first.';chain[0].amt+=100;draw();$('msg').textContent='Entry 1 was changed. Now verify the chain.'};
-draw();
-</script>
-</body>
-</html>
+const CONSOLE_URL='';
+if(CONSOLE_URL){const c=document.getElementById('console');c.href=CONSOLE_URL;c.hidden=false}
+const m=document.getElementById('menu'),n=document.querySelector('nav');
+const toggle=open=>{n.classList.toggle('open',open);m.setAttribute('aria-expanded',open)};
+m.onclick=()=>toggle(!n.classList.contains('open'));n.onclick=()=>toggle(false);
+</script></body></html>
