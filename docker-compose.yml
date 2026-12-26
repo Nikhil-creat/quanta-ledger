@@ -12,12 +12,21 @@ services:
   api:
     build: .
     restart: unless-stopped
-    ports: ["8000:8000"]
     environment:
       DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db/postgres
       LEDGER_KEY: ${LEDGER_KEY:?}
       ADMIN_KEY: ${ADMIN_KEY:?}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-}
     depends_on:
       db: {condition: service_healthy}
+  web:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?}
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy:/data]
 volumes:
   pgdata:
+  caddy:

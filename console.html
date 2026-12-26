@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>quanta console</title>
+<style>
+:root{--ink:#0d0d0c;--bg:#fbf6ef}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header{padding:40px 6vw;background:linear-gradient(120deg,#f4ebc6,#f9cba9)}h1{margin:0;font-size:clamp(36px,8vw,72px);letter-spacing:-.03em;line-height:1}
+main{padding:0 6vw 60px}section{padding:28px 0;border-bottom:1px solid #0002}
+input,button{font:inherit;padding:12px;border-radius:7px;border:1px solid #0006;margin:4px 0;max-width:100%}
+button{background:var(--ink);color:#fff;cursor:pointer}li{margin:8px 0;overflow-wrap:anywhere}
+#msg{position:sticky;bottom:0;background:var(--ink);color:#fff;padding:12px 6vw;margin:0}#answer{white-space:pre-wrap}
+</style></head><body>
+<header><h1>quanta console</h1><p>Sandbox ledger. Play money only.</p></header>
+<main>
+<section><h2>Sign in</h2><input id="key" type="password" placeholder="Admin key"> <button id="load">Open ledger</button></section>
+<section><h2>Add funds</h2><input id="acc" placeholder="Account"> <input id="dep" type="number" placeholder="Rupees"> <button id="deposit">Deposit</button></section>
+<section><h2>Transfer</h2><input id="src" placeholder="From"> <input id="dst" placeholder="To"> <input id="amt" type="number" placeholder="Rupees"> <button id="send">Send</button></section>
+<section><h2>Waiting for approval</h2><ul id="holds"></ul></section>
+<section><h2>Balances</h2><ul id="balances"></ul></section>
+<section><h2>Recent entries</h2><ul id="entries"></ul><button id="check">Verify chain</button></section>
+<section><h2>Ask the AI analyst</h2><input id="q" placeholder="Which transfers look unusual?" size="40"> <button id="ask">Ask</button><p id="answer"></p></section>
+<section><h2>Check a receipt image</h2><input id="file" type="file" accept="image/*"> <button id="scan">Scan</button></section>
+</main><p id="msg" role="status">Enter your admin key to begin.</p>
+<script>
+const $=id=>document.getElementById(id), say=t=>$('msg').textContent=t;
+const rs=p=>'₹'+(p/100).toFixed(2), paise=id=>Math.round(Number($(id).value)*100);
+async function api(path,{method='GET',json,form,headers={}}={}){
+  const r=await fetch(path,{method,body:form||(json&&JSON.stringify(json)),headers:{'x-api-key':$('key').value,...(json&&{'Content-Type':'application/json'}),...headers}});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw Object.assign(new Error(typeof d.detail=='string'?d.detail:'Check the fields and try again'),{status:r.status});
+  return d}
+function list(id,rows,text,label,act){$(id).replaceChildren(...rows.map(row=>{const li=document.createElement('li');li.textContent=text(row)+' ';
+  if(label){const b=document.createElement('button');b.textContent=label;b.onclick=()=>run(()=>act(row));li.append(b)}return li}))}
+async function refresh(){const d=await api('/v1/overview');
+  list('balances',d.balances,([a,v])=>`${a}: ${rs(v)}`);
+  list('holds',d.holds,([i,s,t,v])=>`${s} to ${t}, ${rs(v)}`,'Approve',([i])=>api(`/v1/holds/${i}/approve`,{method:'POST'}));
+  list('entries',d.entries,([i,s,t,v])=>`#${i} ${s} to ${t}, ${rs(v)}`,'Reverse',([i])=>api(`/v1/entries/${i}/reverse`,{method:'POST'}))}
+let busy=false, pending={};
+async function run(fn){if(busy)return;busy=true;say('Working…');try{const note=await fn();await refresh();say(typeof note=='string'?note:'Done.')}catch(e){say(e.message)}busy=false}
+$('load').onclick=()=>run(async()=>'Ledger loaded.');
+$('deposit').onclick=()=>run(async()=>{await api(`/v1/deposits?account=${encodeURIComponent($('acc').value.trim())}&amount=${paise('dep')}`,{method:'POST'});return 'Deposit posted.'});
+$('send').onclick=()=>run(async()=>{const t={src:$('src').value.trim(),dst:$('dst').value.trim(),amount:paise('amt')},sig=JSON.stringify(t);
+  if(pending.sig!=sig)pending={sig,key:crypto.randomUUID()};
+  try{const r=await api('/v1/transfers',{method:'POST',json:t,headers:{'Idempotency-Key':pending.key}});pending={};return r.held?'Held for approval.':'Transfer posted.'}
+  catch(e){if(e.status&&e.status<500)pending={};throw e}});
+$('check').onclick=()=>run(async()=>(await api('/v1/reconcile')).healthy?'Books balance and chain is intact.':'Integrity check failed.');
+$('ask').onclick=()=>run(async()=>{$('answer').textContent=(await api('/v1/ai/ask',{method:'POST',json:{text:$('q').value}})).answer});
+$('scan').onclick=()=>run(async()=>{const f=new FormData();if(!$('file').files[0])throw new Error('Choose an image first.');f.append('file',$('file').files[0]);
+  return `Highest error level: ${(await api('/v1/receipts/ela',{method:'POST',form:f})).max_error} of 255. A screening signal only.`});
+</script></body></html>
