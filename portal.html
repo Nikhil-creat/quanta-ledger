@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>quanta wallet</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#fbf6ef;color:#0d0d0c}
+main{width:min(640px,100% - 32px);margin:24px auto}input,button{font:inherit;width:100%;padding:13px;margin:6px 0;border-radius:8px;border:1px solid #0006}
+button{background:#0d0d0c;color:#fff;cursor:pointer}button.alt{background:none;color:#0d0d0c}
+#card{padding:24px;border-radius:14px;background:linear-gradient(120deg,#f4ebc6,#f9cba9)}#bal{font-size:44px;font-weight:600;margin:0}
+li{padding:10px 0;border-bottom:1px solid #0002;overflow-wrap:anywhere}ul{list-style:none;padding:0}#msg{font-weight:600;min-height:24px}[hidden]{display:none}
+</style></head><body><main><h1>● quanta wallet</h1><p>Play money only. Don't reuse a real password.</p><p id="msg" role="status"></p>
+<div id="auth"><input id="name" placeholder="Username (a-z, 0-9, _)" autocomplete="username"><input id="pw" type="password" placeholder="Password (8+ characters)" autocomplete="current-password">
+<button id="login">Sign in</button><button id="signup" class="alt">Create account</button></div>
+<div id="home" hidden><div id="card"><span id="hello"></span><p id="bal"></p></div>
+<h2>Send money</h2><input id="to" placeholder="Recipient username"><input id="amt" type="number" min="0.01" step="0.01" placeholder="Rupees"><button id="send">Send</button>
+<h2>Waiting for approval</h2><ul id="held"></ul><h2>History</h2><ul id="history"></ul>
+<button id="csv" class="alt">Download statement</button><button id="out" class="alt">Sign out</button></div></main>
+<script>
+const $=id=>document.getElementById(id),say=t=>$('msg').textContent=t,rs=p=>'₹'+(p/100).toFixed(2),short=a=>a.replace('user:','');
+let token='',data,pending={},busy=false;
+try{token=sessionStorage.getItem('t')||''}catch{}
+async function api(path,body,headers={}){
+  const r=await fetch(path,{method:body?'POST':'GET',body:body&&JSON.stringify(body),headers:{'Content-Type':'application/json',...(token&&{Authorization:'Bearer '+token}),...headers}});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){if(r.status==401&&token)leave();throw Object.assign(new Error(typeof d.detail=='string'?d.detail:'Check what you typed'),{status:r.status})}
+  return d}
+function keep(t){token=t;try{sessionStorage.setItem('t',t)}catch{}}
+function leave(){keep('');$('auth').hidden=false;$('home').hidden=true}
+function list(id,rows){$(id).replaceChildren(...rows.map(t=>Object.assign(document.createElement('li'),{textContent:t})))}
+async function refresh(){data=await api('/v1/me');$('auth').hidden=true;$('home').hidden=false;
+  $('hello').textContent='Balance for '+data.name;$('bal').textContent=rs(data.balance);
+  list('held',data.held.map(([i,d,v])=>`${rs(v)} to ${short(d)}`));
+  list('history',data.history.map(([i,s,d,v])=>s==data.account?`Sent ${rs(v)} to ${short(d)}`:`Received ${rs(v)} from ${s=='bank'?'quanta':short(s)}`))}
+async function run(fn){if(busy)return;busy=true;say('Working…');try{say(await fn()||'')}catch(e){say(e.message)}busy=false}
+const enter=path=>run(async()=>{token='';keep((await api(path,{name:$('name').value.trim().toLowerCase(),password:$('pw').value})).token);$('pw').value='';await refresh()});
+$('login').onclick=()=>enter('/v1/auth/login');$('signup').onclick=()=>enter('/v1/auth/signup');
+$('out').onclick=()=>{leave();say('Signed out.')};
+$('send').onclick=()=>run(async()=>{const b={to:$('to').value.trim().toLowerCase(),amount:Math.round($('amt').value*100)},sig=JSON.stringify(b);
+  if(pending.sig!=sig)pending={sig,key:crypto.randomUUID()};
+  try{const r=await api('/v1/me/transfers',b,{'Idempotency-Key':pending.key});pending={};await refresh();return r.held?'Held for approval.':'Sent.'}
+  catch(e){if(e.status<500)pending={};throw e}});
+$('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['id,from,to,rupees\n'+data.history.map(([i,s,d,v])=>[i,s,d,(v/100).toFixed(2)].join()).join('\n')],{type:'text/csv'}));a.download='statement.csv';a.click()};
+setInterval(()=>{if(token&&!busy&&!document.hidden)refresh().catch(()=>{})},5000);
+if(token)run(refresh);
+</script></body></html>

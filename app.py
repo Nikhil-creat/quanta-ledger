@@ -62,3 +62,5 @@ def triage(hid: int, x_api_key: str = Header()):
         found = risk.signals(c, *h, LIMIT)
     out = ai.complete(SYSTEM, f"Explain these risk signals for a human reviewer in 3 sentences. Do not decide. DATA: {json.dumps({'hold': h, 'signals': found})}")
     return {"signals": found, "explanation": out and out["answer"]}
+
+import users  # registers signup, login and wallet routes
