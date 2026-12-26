@@ -15,7 +15,7 @@ button{background:var(--ink);color:#fff;cursor:pointer}li{margin:8px 0;overflow-
 <section><h2>Sign in</h2><input id="key" type="password" placeholder="Admin key"> <button id="load">Open ledger</button></section>
 <section><h2>Add funds</h2><input id="acc" placeholder="Account"> <input id="dep" type="number" placeholder="Rupees"> <button id="deposit">Deposit</button></section>
 <section><h2>Transfer</h2><input id="src" placeholder="From"> <input id="dst" placeholder="To"> <input id="amt" type="number" placeholder="Rupees"> <button id="send">Send</button></section>
-<section><h2>Waiting for approval</h2><ul id="holds"></ul></section>
+<section><h2>Waiting for approval</h2><ul id="holds"></ul><p id="review"></p></section>
 <section><h2>Balances</h2><ul id="balances"></ul></section>
 <section><h2>Recent entries</h2><ul id="entries"></ul><button id="check">Verify chain</button></section>
 <section><h2>Ask the AI analyst</h2><input id="q" placeholder="Which transfers look unusual?" size="40"> <button id="ask">Ask</button><p id="answer"></p></section>
@@ -34,6 +34,8 @@ function list(id,rows,text,label,act){$(id).replaceChildren(...rows.map(row=>{co
 async function refresh(){const d=await api('/v1/overview');
   list('balances',d.balances,([a,v])=>`${a}: ${rs(v)}`);
   list('holds',d.holds,([i,s,t,v])=>`${s} to ${t}, ${rs(v)}`,'Approve',([i])=>api(`/v1/holds/${i}/approve`,{method:'POST'}));
+  d.holds.forEach(([i],n)=>{const b=document.createElement('button');b.textContent='Triage';b.onclick=()=>run(async()=>{const r=await api(`/v1/holds/${i}/triage`);
+    $('review').textContent=`Hold ${i}: ${r.signals.map(x=>x.cite+' '+x.detail).join('; ')||'no signals'}. ${r.explanation||''}`});$('holds').children[n].append(' ',b)});
   list('entries',d.entries,([i,s,t,v])=>`#${i} ${s} to ${t}, ${rs(v)}`,'Reverse',([i])=>api(`/v1/entries/${i}/reverse`,{method:'POST'}))}
 let busy=false, pending={};
 async function run(fn){if(busy)return;busy=true;say('Working…');try{const note=await fn();await refresh();say(typeof note=='string'?note:'Done.')}catch(e){say(e.message)}busy=false}
