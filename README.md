@@ -20,3 +20,5 @@ Trade-offs: a single chain head serialises appends, which keeps history linear b
 The GitHub Pages demo is a browser simulation and does not call this API.
 
 AI: Groq, Gemini and Claude fallback (read-only) and hold triage.
+
+AI: Groq, Gemini and Claude fallback (read-only) and hold triage.

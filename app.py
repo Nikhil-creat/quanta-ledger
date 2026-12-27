@@ -64,3 +64,4 @@ def triage(hid: int, x_api_key: str = Header()):
     return {"signals": found, "explanation": out and out["answer"]}
 
 import users  # registers signup, login and wallet routes
+import agents  # registers agent routes

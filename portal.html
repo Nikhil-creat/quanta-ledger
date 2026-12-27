@@ -10,6 +10,7 @@ li{padding:10px 0;border-bottom:1px solid #0002;overflow-wrap:anywhere}ul{list-s
 <div id="auth"><input id="name" placeholder="Username (a-z, 0-9, _)" autocomplete="username"><input id="pw" type="password" placeholder="Password (8+ characters)" autocomplete="current-password">
 <button id="login">Sign in</button><button id="signup" class="alt">Create account</button></div>
 <div id="home" hidden><div id="card"><span id="hello"></span><p id="bal"></p></div>
+<h2>Assistant</h2><input id="say" placeholder="send 200 to bob"><button id="draft">Prepare payment</button><button id="insight" class="alt">Explain my activity</button><p id="reply"></p>
 <h2>Send money</h2><input id="to" placeholder="Recipient username"><input id="amt" type="number" min="0.01" step="0.01" placeholder="Rupees"><button id="send">Send</button>
 <h2>Waiting for approval</h2><ul id="held"></ul><h2>History</h2><ul id="history"></ul>
 <button id="csv" class="alt">Download statement</button><button id="out" class="alt">Sign out</button></div></main>
@@ -38,6 +39,8 @@ $('send').onclick=()=>run(async()=>{const b={to:$('to').value.trim().toLowerCase
   try{const r=await api('/v1/me/transfers',b,{'Idempotency-Key':pending.key});pending={};await refresh();return r.held?'Held for approval.':'Sent.'}
   catch(e){if(e.status<500)pending={};throw e}});
 $('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['id,from,to,rupees\n'+data.history.map(([i,s,d,v])=>[i,s,d,(v/100).toFixed(2)].join()).join('\n')],{type:'text/csv'}));a.download='statement.csv';a.click()};
+$('draft').onclick=()=>run(async()=>{const r=await api('/v1/me/assistant',{text:$('say').value});if(r.draft){$('to').value=r.draft.to;$('amt').value=r.draft.rupees}$('reply').textContent=r.reply});
+$('insight').onclick=()=>run(async()=>{const r=await api('/v1/me/insights'),f=r.facts;$('reply').textContent=r.summary||`Sent ₹${f.sent_rupees}, received ₹${f.received_rupees}.`});
 setInterval(()=>{if(token&&!busy&&!document.hidden)refresh().catch(()=>{})},5000);
 if(token)run(refresh);
 </script></body></html>
